@@ -1,0 +1,194 @@
+{
+  "name": "SaaS Smart Onboarding & Lead Routing",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "new-lead",
+        "options": {}
+      },
+      "id": "4223fcb9-5420-4eba-aa54-70ee85435ccf",
+      "name": "Webhook (New Signup)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [
+        -864,
+        112
+      ],
+      "notesInFlow": true,
+      "webhookId": "9c5a9504-8d3e-49fa-a200-faf1e05c56fd",
+      "notes": "Receives: Email, Name, Company"
+    },
+    {
+      "parameters": {
+        "jsCode": "// FIXED CODE FOR GET REQUESTS\n// We changed .body to .query because we are using a browser URL to test\n\nconst email = $input.item.json.query.email || $input.item.json.body?.email || 'ceo@tesla.com';\nconst domain = email.split('@')[1];\n\nlet companySize = 'Unknown';\nlet revenue = 'Unknown';\n\n// Simulate Data Enrichment logic\nif (domain !== 'gmail.com' && domain !== 'yahoo.com') {\n  companySize = 'Enterprise (1000+)';\n  revenue = '$10M+';\n} else {\n  companySize = 'Startup (1-10)';\n  revenue = '<$1M';\n}\n\nreturn {\n  json: {\n    ...$input.item.json.query, // Pass along the query data\n    domain,\n    enrichment_data: {\n      companySize,\n      revenue,\n      source: 'Clearbit API (Simulated)'\n    }\n  }\n};"
+      },
+      "id": "a52f2ed2-97c5-4d3b-a694-f46393258d0b",
+      "name": "Mock API (Clearbit Enrichment)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -656,
+        112
+      ],
+      "notesInFlow": true,
+      "notes": "Simulates fetching company data"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.enrichment_data.companySize }}",
+              "value2": "Enterprise (1000+)"
+            }
+          ]
+        }
+      },
+      "id": "f09197b7-7235-47d3-bb94-2b515f36e820",
+      "name": "Filter: High Value Client?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        -432,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "webhook",
+        "content": "=🚨 **VIP LEAD DETECTED** 🚨\n\n👤 **Name:** {{ $json.name }}\n🏢 **Company:** {{ $json.company }}\n💰 **Est. Revenue:** {{ $json.enrichment_data.revenue }}\n📧 **Email:** {{ $json.email }}\n\n@everyone Please follow up immediately!",
+        "options": {}
+      },
+      "id": "fe27a6bd-8783-4b5c-8011-7174f46302d7",
+      "name": "Discord (VIP Alert)",
+      "type": "n8n-nodes-base.discord",
+      "typeVersion": 2,
+      "position": [
+        -208,
+        0
+      ],
+      "webhookId": "731f1119-be8a-4a7c-a6c4-d2ce188e6b40",
+      "credentials": {
+        "discordWebhookApi": {
+          "id": "r31LRLFGs8D9Y83D",
+          "name": "Discord Webhook account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "webhook",
+        "content": "=ℹ️ **New User Signup**\n\n👤 Name: {{ $json.name }}\n📧 Email: {{ $json.email }}\n📉 Status: Standard Tier (Startup)\n\nAction: Added to welcome email sequence.",
+        "options": {}
+      },
+      "id": "8e24fc0c-6627-4c2c-917a-8a89405647db",
+      "name": "Discord (Standard Log)",
+      "type": "n8n-nodes-base.discord",
+      "typeVersion": 2,
+      "position": [
+        -208,
+        224
+      ],
+      "webhookId": "738e0276-0804-4017-a5de-397e4cc72b47",
+      "credentials": {
+        "discordWebhookApi": {
+          "id": "r31LRLFGs8D9Y83D",
+          "name": "Discord Webhook account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "status",
+              "value": "queued_for_sales"
+            },
+            {
+              "name": "priority",
+              "value": "high"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "2ed3742c-90d1-4b6e-bb13-cfc9089ff163",
+      "name": "Update CRM (HubSpot)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2,
+      "position": [
+        16,
+        0
+      ],
+      "notesInFlow": true,
+      "notes": "Mock CRM Update"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook (New Signup)": {
+      "main": [
+        [
+          {
+            "node": "Mock API (Clearbit Enrichment)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mock API (Clearbit Enrichment)": {
+      "main": [
+        [
+          {
+            "node": "Filter: High Value Client?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter: High Value Client?": {
+      "main": [
+        [
+          {
+            "node": "Discord (VIP Alert)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Discord (Standard Log)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Discord (VIP Alert)": {
+      "main": [
+        [
+          {
+            "node": "Update CRM (HubSpot)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": false
+  },
+  "versionId": "801c8e01-976a-4fbf-8325-50269d036245",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "3233b1f3d614f26587e58327e7042bdc63d7e53fc232d5fc07bce9163e5d5a63"
+  },
+  "id": "SiigY_AnThKkm88pSMXXd",
+  "tags": []
+}
